@@ -204,7 +204,7 @@ it('la cadencia del scheduler es la que dice la config', function () {
     $cadencia = (int) config('centinela.umbrales.cadencia_scheduler');
 
     $chequear = collect(app(Schedule::class)->events())
-        ->first(fn ($evento) => str_contains($evento->command ?? '', 'centinela:chequear'));
+        ->first(fn ($evento) => $evento->description === 'centinela:chequear');
 
     expect($chequear)->not->toBeNull()
         ->and($chequear->expression)->toBe("*/{$cadencia} * * * *");

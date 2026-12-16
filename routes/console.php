@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
 /*
@@ -20,13 +22,23 @@ use Illuminate\Support\Facades\Schedule;
  */
 
 /*
+ * Las tareas corren con `Schedule::call()` y no con `Schedule::command()`:
+ * `command()` lanza otro PHP con proc_open, y en el hosting compartido el límite
+ * de procesos lo rechaza cada tanto (`posix_spawn() failed: Operation not
+ * permitted`): el log dice que la tarea falló, pero nunca arrancó. `call()` corre
+ * en el mismo proceso. El `name()` es obligatorio para `withoutOverlapping()` y
+ * es lo que muestra `schedule:list`.
+ */
+$tarea = fn (string $comando): Closure => fn (): bool => Artisan::call($comando) === Command::SUCCESS;
+
+/*
  * Cada cinco minutos, no cada minuto: el comando no chequea todo lo que puede sino
  * lo que le toca (`Proyecto::toca()`), así que correrlo más seguido solo agrega
  * consultas. El intervalo real de cada proyecto se cambia desde la app.
  */
-Schedule::command('centinela:chequear')
+Schedule::call($tarea('centinela:chequear'))
+    ->name('centinela:chequear')
     ->everyFiveMinutes()
-    ->withoutOverlapping(10)
-    ->runInBackground();
+    ->withoutOverlapping(10);
 
-Schedule::command('centinela:podar')->weeklyOn(1, '04:10');
+Schedule::call($tarea('centinela:podar'))->name('centinela:podar')->weeklyOn(1, '04:10');
